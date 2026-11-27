@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>AutoHeal Dashboard</title>
+    <style>
+        body {font-family: Arial, sans-serif; margin: 2rem;}
+        table {border-collapse: collapse; width: 100%;}
+        th, td {border: 1px solid #ddd; padding: 8px;}
+        th {background-color: #f2f2f2;}
+        .status-ok {color: green;}
+        .status-fail {color: red;}
+    </style>
+</head>
+<body>
+    <h1>AutoHeal Dashboard</h1>
+    <p>Latest incidents (if any):</p>
+    <table>
+        <tr><th>Time</th><th>Name</th><th>Status</th><th>Details</th></tr>
+        {% for inc in incidents %}
+        <tr>
+            <td>{{ inc.timestamp }}</td>
+            <td>{{ inc.name }}</td>
+            <td class="status-{{ inc.status|lower }}">{{ inc.status }}</td>
+            <td>{{ inc.details|default('') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">No incidents recorded.</td></tr>
+        {% endfor %}
+    </table>
+    <h2>Manual Heal</h2>
+    <form id="heal-form" method="post" action="/api/heal">
+        <button type="submit">Run Heal Playbook</button>
+    </form>
+    <script>
+        document.getElementById('heal-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const resp = await fetch('/api/heal', {method: 'POST'});
+            const data = await resp.json();
+            alert('Heal result code: ' + data.result);
+        });
+    </script>
+</body>
+</html>
