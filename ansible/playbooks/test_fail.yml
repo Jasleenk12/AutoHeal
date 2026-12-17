@@ -1,0 +1,8 @@
+---
+- name: Simulate a failing recovery playbook for negative verification testing
+  hosts: local_targets
+  gather_facts: false
+  tasks:
+    - name: Attempt to restart non-existent service (expected failure)
+      ansible.builtin.command:
+        cmd: "/bin/nonexistent_autoheal_service restart"

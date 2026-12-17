@@ -1,0 +1,25 @@
+---
+- name: Recover local AutoHeal target web service
+  hosts: local_targets
+  gather_facts: false
+  tasks:
+    - name: Ensure golden index.html exists
+      ansible.builtin.copy:
+        src: "{{ project_root }}/target_web/desired_index.html"
+        dest: "{{ project_root }}/target_web/index.html"
+        mode: "0644"
+
+    - name: Restart managed target web service
+      ansible.builtin.command:
+        cmd: "{{ project_root }}/target_web/ctl.sh restart"
+
+    - name: Wait for target HTTP port {{ target_port }}
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: "{{ target_port | int }}"
+        timeout: 20
+
+    - name: Verify HTTP 200 response
+      ansible.builtin.uri:
+        url: "http://{{ ansible_host }}:{{ target_port }}/"
+        status_code: 200

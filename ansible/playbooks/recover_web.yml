@@ -1,0 +1,21 @@
+---
+- name: Recover Apache web service on Ubuntu target VM
+  hosts: webservers
+  become: true
+  vars:
+    web_service: apache2
+  tasks:
+    - name: Restart web service
+      ansible.builtin.service:
+        name: "{{ web_service }}"
+        state: restarted
+
+    - name: Wait for port 80
+      ansible.builtin.wait_for:
+        port: 80
+        timeout: 30
+
+    - name: Verify HTTP response
+      ansible.builtin.uri:
+        url: http://localhost
+        status_code: 200

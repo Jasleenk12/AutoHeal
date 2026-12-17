@@ -1,44 +1,480 @@
 <!doctype html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <title>AutoHeal Dashboard</title>
-    <style>
-        body {font-family: Arial, sans-serif; margin: 2rem;}
-        table {border-collapse: collapse; width: 100%;}
-        th, td {border: 1px solid #ddd; padding: 8px;}
-        th {background-color: #f2f2f2;}
-        .status-ok {color: green;}
-        .status-fail {color: red;}
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AutoHeal • Terraform + Nagios + Ansible Self-Healing Console</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #263248;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+      --accent: #38bdf8;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(90deg, #0f172a, #172554);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.3px; }
+    .brand p { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--muted); }
+    .header-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    .btn-danger { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+    .btn-warn { background: #78350f; border-color: #f59e0b; color: #fde68a; }
+    .btn-ok { background: #064e3b; border-color: #10b981; color: #a7f3d0; }
+
+    main { max-width: 1380px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+    }
+    .kpi .label { font-size: 0.78rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+    .kpi .val { font-size: 1.55rem; font-weight: 700; margin-top: 0.3rem; }
+    .kpi .sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.65rem;
+    }
+    .card-head h2 { margin: 0; font-size: 1.02rem; }
+    .pill {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .pill-ok { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.35); }
+    .pill-warn { background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+    .pill-crit { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+    .pill-info { background: rgba(56,189,248,0.16); color: #38bdf8; border: 1px solid rgba(56,189,248,0.35); }
+    .pill-tf { background: rgba(167,139,250,0.16); color: #c4b5fd; border: 1px solid rgba(167,139,250,0.35); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    th, td { padding: 0.6rem 0.55rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    code { background: #0f172a; padding: 0.12rem 0.35rem; border-radius: 4px; color: var(--accent); font-size: 0.82rem; }
+
+    .fault-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
+    .fault-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+    .fault-box h3 { margin: 0; font-size: 0.9rem; }
+    .fault-box p { margin: 0; font-size: 0.8rem; color: var(--muted); }
+
+    pre.console {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem;
+      color: #cbd5e1;
+      font-size: 0.79rem;
+      max-height: 240px;
+      overflow: auto;
+      white-space: pre-wrap;
+      margin: 0.75rem 0 0;
+    }
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      display: none;
+      z-index: 99;
+      max-width: 420px;
+      font-size: 0.86rem;
+    }
+  </style>
 </head>
 <body>
-    <h1>AutoHeal Dashboard</h1>
-    <p>Latest incidents (if any):</p>
-    <table>
-        <tr><th>Time</th><th>Name</th><th>Status</th><th>Details</th></tr>
-        {% for inc in incidents %}
-        <tr>
-            <td>{{ inc.timestamp }}</td>
-            <td>{{ inc.name }}</td>
-            <td class="status-{{ inc.status|lower }}">{{ inc.status }}</td>
-            <td>{{ inc.details|default('') }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="4">No incidents recorded.</td></tr>
-        {% endfor %}
-    </table>
-    <h2>Manual Heal</h2>
-    <form id="heal-form" method="post" action="/api/heal">
-        <button type="submit">Run Heal Playbook</button>
-    </form>
-    <script>
-        document.getElementById('heal-form').addEventListener('submit', async e => {
-            e.preventDefault();
-            const resp = await fetch('/api/heal', {method: 'POST'});
-            const data = await resp.json();
-            alert('Heal result code: ' + data.result);
-        });
-    </script>
+  <header>
+    <div class="brand">
+      <h1>AutoHeal • Observe – Detect – Recover – Enforce – Verify</h1>
+      <p>Infrastructure provisioned with <strong>Terraform</strong> • Monitored by <strong>Nagios</strong> • Self-healed by <strong>Ansible</strong></p>
+    </div>
+    <div class="header-actions">
+      <a id="target-link" class="btn" href="http://127.0.0.1:8081" target="_blank">Open Target Web (:8081) ↗</a>
+      <button class="btn btn-primary" onclick="runCheckNow()">Run Nagios Check Now</button>
+      <button id="autoheal-btn" class="btn btn-ok" onclick="toggleAutoHeal()">Auto-Heal: ON</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Target Host Status</div>
+        <div id="kpi-host" class="val">—</div>
+        <div id="kpi-host-sub" class="sub">Waiting for Nagios check</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Terraform IaC State</div>
+        <div id="kpi-tf" class="val">—</div>
+        <div id="kpi-tf-sub" class="sub">Checking state file</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Incidents Logged</div>
+        <div id="kpi-inc" class="val">0</div>
+        <div id="kpi-inc-sub" class="sub">0 skipped unsafe</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Recovery Success Rate</div>
+        <div id="kpi-rate" class="val">100%</div>
+        <div id="kpi-mttr" class="sub">Avg MTTR: 0 ms</div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-head">
+          <h2>Nagios Active Service Checks (<code>nagios/status.dat</code>)</h2>
+          <button class="btn" onclick="viewStatusDat()">Inspect status.dat</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th>State</th>
+              <th>Attempt</th>
+              <th>Handler</th>
+              <th>Plugin Output</th>
+            </tr>
+          </thead>
+          <tbody id="services-body">
+            <tr><td colspan="5">Loading Nagios service checks…</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Terraform Provisioned Resources</h2>
+          <button class="btn" onclick="runTerraformPlan()">Run <code>terraform plan</code></button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Resource Type</th>
+              <th>Name</th>
+              <th>Provider</th>
+            </tr>
+          </thead>
+          <tbody id="tf-body">
+            <tr><td colspan="3">Loading Terraform state…</td></tr>
+          </tbody>
+        </table>
+        <pre id="console-out" class="console" style="display:none;"></pre>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Fault-Injection &amp; Ansible Self-Healing Lab</h2>
+        <span class="pill pill-info">Live Closed-Loop Verification</span>
+      </div>
+      <div class="fault-grid">
+        <div class="fault-box">
+          <div>
+            <h3>1. Web Service Outage + Auto-Heal</h3>
+            <p>Stops target web server, steps Nagios through <code>3/3 HARD CRITICAL</code>, runs <code>recover_local_web.yml</code>, and verifies HTTP 200.</p>
+          </div>
+          <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+            <button class="btn btn-danger" onclick="injectFault('stop_web')">Stop Web</button>
+            <button class="btn btn-primary" onclick="injectFault('fast_heal_loop')">Full Loop Test</button>
+          </div>
+        </div>
+
+        <div class="fault-box">
+          <div>
+            <h3>2. Configuration Drift Test</h3>
+            <p>Corrupts <code>target_web/index.html</code>; Nagios detects checksum drift and Ansible enforces Terraform's golden file.</p>
+          </div>
+          <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+            <button class="btn btn-warn" onclick="injectFault('config_drift')">Inject Drift</button>
+            <button class="btn btn-ok" onclick="runPlaybook('enforce_config.yml')">Enforce Config</button>
+          </div>
+        </div>
+
+        <div class="fault-box">
+          <div>
+            <h3>3. Host Unreachable Guard</h3>
+            <p>Simulates target disconnect; handler verifies ping failure and skips unsafe restart (<code>host unreachable</code>).</p>
+          </div>
+          <button id="unreachable-btn" class="btn btn-warn" onclick="injectFault('host_unreachable')">Toggle Unreachable</button>
+        </div>
+
+        <div class="fault-box">
+          <div>
+            <h3>4. High Disk Alert Threshold</h3>
+            <p>Simulates 94% disk usage; Nagios raises <code>DISK_USAGE CRITICAL</code> alert without triggering web restart.</p>
+          </div>
+          <button id="disk-btn" class="btn btn-warn" onclick="injectFault('high_disk')">Toggle High Disk</button>
+        </div>
+
+        <div class="fault-box">
+          <div>
+            <h3>5. Recovery Failure Verification</h3>
+            <p>Invokes <code>test_fail.yml</code> via handler to prove failed playbooks record <code>FAILED</code> instead of false success.</p>
+          </div>
+          <button class="btn btn-danger" onclick="injectFault('test_fail')">Run Failing Recovery</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Incident &amp; Self-Healing Audit Trail (SQLite: <code>dashboard/autoheal.db</code>)</h2>
+        <button class="btn" onclick="runPlaybook('recover_local_web.yml')">Manual Ansible Heal</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Timestamp</th>
+            <th>Host / Service</th>
+            <th>Nagios State</th>
+            <th>Action</th>
+            <th>Result</th>
+            <th>Verification</th>
+            <th>Duration</th>
+          </tr>
+        </thead>
+        <tbody id="incidents-body">
+          <tr><td colspan="8">No incidents recorded yet.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 4000);
+    }
+
+    function statePill(state) {
+      const s = (state || '').toUpperCase();
+      if (s === 'OK' || s === 'UP' || s === 'SUCCESS') return `<span class="pill pill-ok">${state}</span>`;
+      if (s === 'WARNING' || s === 'SKIPPED') return `<span class="pill pill-warn">${state}</span>`;
+      if (s === 'CRITICAL' || s === 'DOWN' || s === 'FAILED') return `<span class="pill pill-crit">${state}</span>`;
+      return `<span class="pill pill-info">${state}</span>`;
+    }
+
+    async function refreshOverview() {
+      try {
+        const res = await fetch('/api/overview');
+        const data = await res.json();
+        const m = data.monitor;
+        const tf = data.terraform;
+        const met = data.metrics;
+
+        // Target link
+        const targetUrl = `http://${m.host_ip}:${m.target_port}`;
+        const tLink = document.getElementById('target-link');
+        tLink.href = targetUrl;
+        tLink.textContent = `Open Target Web (:${m.target_port}) ↗`;
+
+        // KPIs
+        document.getElementById('kpi-host').innerHTML = `${m.host_name} ${statePill(m.host_state.state_name)}`;
+        document.getElementById('kpi-host-sub').textContent = m.host_state.output;
+
+        document.getElementById('kpi-tf').innerHTML = tf.provisioned
+          ? `<span class="pill pill-tf">PROVISIONED</span>`
+          : `<span class="pill pill-warn">UNINITIALIZED</span>`;
+        document.getElementById('kpi-tf-sub').textContent = tf.provisioned
+          ? `${tf.resources.length} resources • TF v${tf.terraform_version} (serial ${tf.serial})`
+          : 'Run terraform apply';
+
+        document.getElementById('kpi-inc').textContent = met.total_incidents;
+        document.getElementById('kpi-inc-sub').textContent = `${met.successful_recoveries} healed • ${met.failed_recoveries} failed • ${met.skipped_unsafe} skipped`;
+
+        document.getElementById('kpi-rate').textContent = `${met.success_rate}%`;
+        document.getElementById('kpi-mttr').textContent = `Avg MTTR: ${met.avg_mttr_ms} ms`;
+
+        const ahBtn = document.getElementById('autoheal-btn');
+        ahBtn.textContent = `Auto-Heal: ${m.auto_heal_enabled ? 'ON' : 'OFF'}`;
+        ahBtn.className = `btn ${m.auto_heal_enabled ? 'btn-ok' : 'btn-warn'}`;
+
+        document.getElementById('unreachable-btn').textContent = m.sim_host_unreachable ? 'Restore Host Connectivity' : 'Toggle Unreachable';
+        document.getElementById('disk-btn').textContent = m.sim_high_disk ? 'Clear Disk Simulation' : 'Toggle High Disk';
+
+        // Services table
+        const sb = document.getElementById('services-body');
+        sb.innerHTML = m.services.map(s => `
+          <tr>
+            <td><strong>${s.service_description}</strong></td>
+            <td>${statePill(s.state_name)}</td>
+            <td><code>${s.current_attempt}/${s.max_attempts} ${s.state_type_name}</code></td>
+            <td>${s.event_handler_enabled ? '<span class="pill pill-info">autoheal</span>' : '<span style="color:var(--muted)">alert only</span>'}</td>
+            <td>${s.plugin_output}</td>
+          </tr>
+        `).join('');
+
+        // Terraform resources
+        const tb = document.getElementById('tf-body');
+        tb.innerHTML = tf.resources.length
+          ? tf.resources.map(r => `<tr><td><code>${r.type}</code></td><td>${r.name}</td><td>${r.provider}</td></tr>`).join('')
+          : '<tr><td colspan="3">No Terraform resources in state.</td></tr>';
+
+        // Incidents table
+        const ib = document.getElementById('incidents-body');
+        ib.innerHTML = data.incidents.length
+          ? data.incidents.map(inc => `
+            <tr>
+              <td>#${inc.id}</td>
+              <td>${inc.ts}</td>
+              <td><code>${inc.host}</code> / <strong>${inc.service}</strong></td>
+              <td>${inc.state}</td>
+              <td><code>${inc.action}</code></td>
+              <td>${statePill(inc.result)}</td>
+              <td>${statePill(inc.verification)}</td>
+              <td>${inc.duration_ms} ms</td>
+            </tr>
+          `).join('')
+          : '<tr><td colspan="8">No incidents recorded yet. Try running a fault-injection test above!</td></tr>';
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function runCheckNow() {
+      await fetch('/api/check-now', { method: 'POST' });
+      showToast('Nagios active check cycle completed');
+      refreshOverview();
+    }
+
+    async function toggleAutoHeal() {
+      const res = await fetch('/api/toggle-autoheal', { method: 'POST' });
+      const data = await res.json();
+      showToast(`Auto-Heal ${data.auto_heal_enabled ? 'enabled' : 'paused'}`);
+      refreshOverview();
+    }
+
+    async function injectFault(type) {
+      showToast(`Running fault test: ${type}...`);
+      const res = await fetch(`/api/fault/${type}`, { method: 'POST' });
+      const data = await res.json();
+      showToast(data.message || 'Done');
+      if (data.output) {
+        const c = document.getElementById('console-out');
+        c.style.display = 'block';
+        c.textContent = data.output;
+      }
+      refreshOverview();
+    }
+
+    async function runPlaybook(playbook) {
+      showToast(`Executing Ansible playbook: ${playbook}...`);
+      const res = await fetch('/api/ansible/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playbook })
+      });
+      const data = await res.json();
+      const c = document.getElementById('console-out');
+      c.style.display = 'block';
+      c.textContent = data.output || data.error;
+      showToast(`Playbook ${playbook} finished (rc=${data.returncode})`);
+      refreshOverview();
+    }
+
+    async function runTerraformPlan() {
+      showToast('Running terraform plan...');
+      const res = await fetch('/api/terraform/plan', { method: 'POST' });
+      const data = await res.json();
+      const c = document.getElementById('console-out');
+      c.style.display = 'block';
+      c.textContent = data.output;
+      showToast(`terraform plan finished (rc=${data.returncode})`);
+    }
+
+    async function viewStatusDat() {
+      const res = await fetch('/api/status-dat');
+      const data = await res.json();
+      const c = document.getElementById('console-out');
+      c.style.display = 'block';
+      c.textContent = data.content;
+    }
+
+    refreshOverview();
+    setInterval(refreshOverview, 3000);
+  </script>
 </body>
 </html>

@@ -1,0 +1,31 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# SQLite & runtime state
+*.db
+*.sqlite
+*.sqlite3
+dashboard/autoheal.db
+nagios/status.dat
+target_web/target.pid
+target_web/target.log
+target_web/index.html
+logs/*.log
+
+# Terraform
+**/.terraform/
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars.json
+crash.log
+
+# Ansible
+*.retry
+
+# OS
+.DS_Store

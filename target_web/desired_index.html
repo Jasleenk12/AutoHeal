@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AutoHeal Target Web Service</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 2rem 2.5rem; max-width: 540px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .badge { display: inline-block; background: #10b981; color: #052e16; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.8rem; }
+    code { background: #0f172a; padding: 0.15rem 0.4rem; border-radius: 4px; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">HEALTHY • MANAGED BY TERRAFORM &amp; ANSIBLE</span>
+    <h1>AutoHeal Target Server</h1>
+    <p>Host: <code>local-target</code> | Endpoint: <code>http://127.0.0.1:8081</code></p>
+    <p>Monitored continuously by <strong>Nagios</strong> and self-healed via <strong>Ansible</strong> playbooks.</p>
+  </div>
+</body>
+</html>

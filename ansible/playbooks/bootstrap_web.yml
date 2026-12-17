@@ -1,0 +1,32 @@
+---
+- name: Bootstrap managed local target web service
+  hosts: local_targets
+  gather_facts: false
+  tasks:
+    - name: Sync Terraform-managed golden index.html to target web root
+      ansible.builtin.copy:
+        src: "{{ project_root }}/target_web/desired_index.html"
+        dest: "{{ project_root }}/target_web/index.html"
+        mode: "0644"
+
+    - name: Ensure target web controller script is executable
+      ansible.builtin.file:
+        path: "{{ project_root }}/target_web/ctl.sh"
+        mode: "0755"
+
+    - name: Start managed target web service
+      ansible.builtin.command:
+        cmd: "{{ project_root }}/target_web/ctl.sh start"
+      register: start_res
+      changed_when: "'started' in start_res.stdout"
+
+    - name: Wait for target HTTP port to listen
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: "{{ target_port | int }}"
+        timeout: 15
+
+    - name: Verify target web service returns HTTP 200
+      ansible.builtin.uri:
+        url: "http://{{ ansible_host }}:{{ target_port }}/health"
+        status_code: 200

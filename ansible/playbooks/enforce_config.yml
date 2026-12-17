@@ -1,0 +1,24 @@
+---
+- name: Enforce Terraform-defined web configuration and remediate drift
+  hosts: local_targets
+  gather_facts: false
+  tasks:
+    - name: Restore index.html from Terraform golden template
+      ansible.builtin.copy:
+        src: "{{ project_root }}/target_web/desired_index.html"
+        dest: "{{ project_root }}/target_web/index.html"
+        mode: "0644"
+
+    - name: Ensure target web service is running
+      ansible.builtin.command:
+        cmd: "{{ project_root }}/target_web/ctl.sh start"
+      register: svc_res
+      changed_when: "'started' in svc_res.stdout"
+
+    - name: Verify target web page responds with HTTP 200
+      ansible.builtin.uri:
+        url: "http://{{ ansible_host }}:{{ target_port }}/"
+        return_content: true
+        status_code: 200
+      register: http_check
+      failed_when: "'AutoHeal Target Server' not in http_check.content"
